@@ -1,0 +1,1734 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <!-- ===== META PWA (agar fullscreen & hilang URL hijau) ===== -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>ABSENSI ONLINE APRI</title>
+    <link rel="manifest" href="manifest.json" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" />
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        html, body { height: 100%; }
+        body {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background: radial-gradient(circle at 20% 30%, #1a1a3e, #0b0b1a);
+            padding: 20px;
+            margin: 0;
+        }
+        body.light-mode {
+            background: radial-gradient(circle at 20% 30%, #e0e5ff, #b0b8d0);
+        }
+        body.light-mode .container {
+            background: rgba(255, 255, 255, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+        }
+        body.light-mode .app-title,
+        body.light-mode .greeting-text h2,
+        body.light-mode .clock-box .time,
+        body.light-mode .stat-card .number,
+        body.light-mode .dev-form h5,
+        body.light-mode .history-section h4 {
+            color: #1a1a2e;
+        }
+        body.light-mode .app-sub,
+        body.light-mode .clock-box .date,
+        body.light-mode .greeting-text span,
+        body.light-mode .stat-card .label,
+        body.light-mode .dev-thumb,
+        body.light-mode .form-group label {
+            color: rgba(0, 0, 0, 0.5);
+        }
+        body.light-mode .input-wrap input {
+            color: #1a1a2e;
+        }
+        body.light-mode .input-wrap input::placeholder {
+            color: rgba(0, 0, 0, 0.3);
+        }
+        body.light-mode .status-card {
+            background: rgba(0, 0, 0, 0.03);
+            border-color: rgba(0, 0, 0, 0.05);
+        }
+        body.light-mode .table-wrap {
+            background: rgba(0, 0, 0, 0.05);
+        }
+        body.light-mode thead th {
+            background: rgba(0, 0, 0, 0.05);
+            color: rgba(0, 0, 0, 0.6);
+        }
+        body.light-mode tbody td {
+            color: #1a1a2e;
+            border-color: rgba(0, 0, 0, 0.05);
+        }
+        body.light-mode .dev-stats .stat-card {
+            background: rgba(0, 0, 0, 0.03);
+            border-color: rgba(0, 0, 0, 0.05);
+        }
+        body.light-mode .dev-form {
+            background: rgba(0, 0, 0, 0.03);
+            border-color: rgba(0, 0, 0, 0.05);
+        }
+        body.light-mode .dev-form .form-row input {
+            background: rgba(0, 0, 0, 0.05);
+            color: #1a1a2e;
+            border-color: rgba(0, 0, 0, 0.1);
+        }
+        body.light-mode .dev-thumb {
+            background: rgba(0, 0, 0, 0.05);
+            color: rgba(0, 0, 0, 0.6);
+        }
+        body.light-mode .btn-logout {
+            color: rgba(0, 0, 0, 0.5);
+            border-color: rgba(0, 0, 0, 0.1);
+        }
+        body.light-mode .btn-logout:hover {
+            background: rgba(255, 0, 0, 0.1);
+            color: #dc3545;
+        }
+        .container {
+            width: 100%;
+            max-width: 720px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.06);
+            backdrop-filter: blur(24px);
+            border-radius: 48px;
+            padding: 40px 32px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 40px 80px rgba(0, 0, 0, 0.7);
+            position: relative;
+        }
+        .dev-thumb {
+            position: absolute;
+            top: 20px;
+            right: 24px;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 40px;
+            padding: 6px 16px 6px 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            color: rgba(255, 255, 255, 0.6);
+            font-size: 13px;
+            font-weight: 500;
+            z-index: 5;
+        }
+        .dev-thumb i { color: #a78bfa; }
+        .view { display: none; animation: fadeSlide 0.5s ease; }
+        .view.active { display: block; }
+        @keyframes fadeSlide {
+            0% { opacity: 0; transform: translateY(20px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+        .login-icon { text-align: center; font-size: 56px; color: #a78bfa; margin-bottom: 4px; }
+        .app-title { text-align: center; color: #fff; font-size: 30px; font-weight: 700; }
+        .app-sub { text-align: center; color: rgba(255, 255, 255, 0.4); font-size: 15px; margin-bottom: 32px; }
+        .form-group { margin-bottom: 22px; }
+        .form-group label { display: block; color: rgba(255, 255, 255, 0.6); font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+        .input-wrap {
+            position: relative;
+            border-radius: 22px;
+            background: rgba(255, 255, 255, 0.04);
+            transition: 0.3s;
+            padding: 2px;
+        }
+        .input-wrap i:first-child {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: rgba(255, 255, 255, 0.25);
+            font-size: 18px;
+            z-index: 2;
+            pointer-events: none;
+        }
+        .input-wrap input {
+            width: 100%;
+            padding: 15px 16px 15px 48px;
+            background: transparent;
+            border: none;
+            border-radius: 22px;
+            color: #fff;
+            font-size: 16px;
+            outline: none;
+            position: relative;
+            z-index: 2;
+            transition: 0.3s;
+        }
+        .input-wrap input::placeholder {
+            color: rgba(255, 255, 255, 0.15);
+            font-weight: 400;
+        }
+        .led-wrap {
+            background: linear-gradient(to bottom, #1a3a8a, #f0f4ff);
+            padding: 2px;
+            position: relative;
+            border-radius: 22px;
+        }
+        .led-wrap::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 22px;
+            padding: 2px;
+            background: conic-gradient(from var(--angle, 0deg), #0044ff, #ff0000, #0044ff, #ff0000, #0044ff);
+            -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: xor;
+            mask-composite: exclude;
+            animation: spin 2s linear infinite;
+            pointer-events: none;
+            z-index: 0;
+        }
+        @property --angle {
+            syntax: '<angle>';
+            initial-value: 0deg;
+            inherits: false;
+        }
+        @keyframes spin {
+            to { --angle: 360deg; }
+        }
+        .led-wrap input {
+            background: transparent;
+            color: #1a1a2e !important;
+            position: relative;
+            z-index: 1;
+        }
+        .led-wrap input::placeholder {
+            color: rgba(0, 0, 0, 0.4) !important;
+        }
+        .led-wrap i:first-child {
+            color: rgba(0, 0, 0, 0.5) !important;
+        }
+        .toggle-pwd {
+            position: absolute;
+            right: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: rgba(0, 0, 0, 0.4);
+            cursor: pointer;
+            font-size: 18px;
+            z-index: 3;
+            transition: 0.2s;
+        }
+        .toggle-pwd:hover {
+            color: rgba(0, 0, 0, 0.8);
+        }
+        .btn-primary {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(135deg, #7c3aed, #a78bfa);
+            border: none;
+            border-radius: 20px;
+            color: #fff;
+            font-size: 18px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            margin-top: 8px;
+            box-shadow: 0 8px 24px rgba(124, 58, 237, 0.25);
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 16px 36px rgba(124, 58, 237, 0.4);
+        }
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+        .btn-secondary {
+            flex: 1;
+            padding: 14px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1.5px solid rgba(255, 255, 255, 0.06);
+            border-radius: 20px;
+            color: rgba(255, 255, 255, 0.5);
+            font-weight: 600;
+            font-size: 16px;
+            cursor: pointer;
+            transition: 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.06);
+            color: #fff;
+        }
+        .btn-secondary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            pointer-events: none;
+            background: rgba(255, 255, 255, 0.02);
+            border-color: rgba(255, 255, 255, 0.05);
+            color: rgba(255, 255, 255, 0.3);
+        }
+        .error-msg {
+            color: #ff6b6b;
+            font-size: 14px;
+            font-weight: 500;
+            margin-top: 16px;
+            text-align: center;
+            background: rgba(255, 107, 107, 0.08);
+            padding: 12px;
+            border-radius: 16px;
+            border-left: 4px solid #ff6b6b;
+            display: none;
+        }
+        .error-msg.show { display: block; }
+        .toggle-link {
+            text-align: center;
+            margin-top: 22px;
+            color: rgba(255, 255, 255, 0.3);
+            font-size: 14px;
+        }
+        .toggle-link a {
+            color: #a78bfa;
+            cursor: pointer;
+            font-weight: 600;
+            text-decoration: none;
+        }
+        .toggle-link a:hover { text-decoration: underline; }
+        .google-btn {
+            background: #fff;
+            color: #1a1a2e;
+            border: none;
+            border-radius: 20px;
+            padding: 14px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            width: 100%;
+            margin-top: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        .google-btn:hover {
+            background: #f5f5f5;
+            transform: scale(1.01);
+        }
+        .google-btn svg { width: 24px; height: 24px; }
+        .divider {
+            display: flex;
+            align-items: center;
+            margin: 24px 0 16px;
+            color: rgba(255, 255, 255, 0.15);
+            font-size: 13px;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .divider::before, .divider::after {
+            content: '';
+            flex: 1;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        .divider::before { margin-right: 20px; }
+        .divider::after { margin-left: 20px; }
+
+        /* ===== DASHBOARD ===== */
+        .dash-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .dash-header .left-section {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .dash-header .right-section {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .user-greeting {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .user-avatar {
+            width: 52px;
+            height: 52px;
+            background: linear-gradient(135deg, #7c3aed, #a78bfa);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: 700;
+            color: #fff;
+            box-shadow: 0 8px 24px rgba(124, 58, 237, 0.3);
+            flex-shrink: 0;
+        }
+        .greeting-text h2 {
+            color: #fff;
+            font-size: 22px;
+            font-weight: 700;
+        }
+        .greeting-text span {
+            color: rgba(255, 255, 255, 0.4);
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .greeting-text span i { font-size: 8px; color: #2ed573; }
+        .icon-btn {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            color: rgba(255, 255, 255, 0.4);
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            transition: 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .icon-btn:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: #fff;
+        }
+        .btn-logout {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            color: rgba(255, 255, 255, 0.4);
+            padding: 10px 20px;
+            border-radius: 40px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+            transition: 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .btn-logout:hover {
+            background: rgba(255, 107, 107, 0.08);
+            color: #ff6b6b;
+            border-color: rgba(255, 107, 107, 0.15);
+        }
+        .status-card {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 28px;
+            padding: 20px 24px;
+            margin-bottom: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+        .clock-box .time {
+            font-size: 30px;
+            font-weight: 700;
+            color: #fff;
+            letter-spacing: 1px;
+        }
+        .clock-box .date {
+            color: rgba(255, 255, 255, 0.3);
+            font-size: 14px;
+        }
+        .status-badge {
+            padding: 8px 24px;
+            border-radius: 40px;
+            font-weight: 700;
+            font-size: 15px;
+            text-transform: uppercase;
+            background: rgba(255, 255, 255, 0.03);
+            color: rgba(255, 255, 255, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+        }
+        .status-badge.checked-in {
+            background: rgba(46, 213, 115, 0.12);
+            color: #2ed573;
+            border-color: rgba(46, 213, 115, 0.2);
+        }
+        .status-badge.checked-out {
+            background: rgba(255, 165, 0, 0.08);
+            color: #ffa502;
+            border-color: rgba(255, 165, 0, 0.12);
+        }
+        .status-badge.developer {
+            background: rgba(167, 139, 250, 0.12);
+            color: #a78bfa;
+            border-color: rgba(167, 139, 250, 0.15);
+        }
+        .action-area {
+            display: flex;
+            gap: 14px;
+            margin-bottom: 28px;
+        }
+        .action-area .btn-primary {
+            flex: 1;
+            padding: 14px;
+            font-size: 16px;
+        }
+        .dev-stats {
+            display: none;
+            margin-bottom: 20px;
+        }
+        .dev-stats .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .dev-stats .stat-card {
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 20px;
+            padding: 16px;
+            text-align: center;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+        }
+        .dev-stats .stat-card .number {
+            font-size: 28px;
+            font-weight: 700;
+            color: #fff;
+        }
+        .dev-stats .stat-card .label {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.3);
+            text-transform: uppercase;
+            margin-top: 4px;
+        }
+        .attendance-list {
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 20px;
+            padding: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+            margin-bottom: 16px;
+        }
+        .attendance-list h5 {
+            color: #fff;
+            font-weight: 600;
+            margin-bottom: 10px;
+            font-size: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .attendance-list .badge-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .attendance-list .badge-list span {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 4px 14px;
+            border-radius: 30px;
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+        .attendance-list .badge-list .hadir {
+            background: rgba(46, 213, 115, 0.12);
+            color: #2ed573;
+            border-color: rgba(46, 213, 115, 0.15);
+        }
+        .attendance-list .badge-list .tidak-hadir {
+            background: rgba(255, 107, 107, 0.08);
+            color: #ff6b6b;
+            border-color: rgba(255, 107, 107, 0.1);
+        }
+        .dev-form {
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 20px;
+            padding: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+            margin-top: 8px;
+        }
+        .dev-form h5 {
+            color: #fff;
+            font-weight: 600;
+            margin-bottom: 14px;
+            font-size: 16px;
+        }
+        .dev-form .form-row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .dev-form .form-row input {
+            flex: 1;
+            min-width: 140px;
+            padding: 14px 16px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1.5px solid rgba(255, 255, 255, 0.05);
+            border-radius: 18px;
+            color: #fff;
+            font-size: 15px;
+            outline: none;
+        }
+        .dev-form .form-row input:focus {
+            border-color: #a78bfa;
+        }
+        .dev-form .btn-primary {
+            width: auto;
+            padding: 14px 28px;
+            margin-top: 0;
+            font-size: 15px;
+        }
+        .btn-danger {
+            background: #dc3545 !important;
+            box-shadow: 0 8px 24px rgba(220, 53, 69, 0.25) !important;
+        }
+        .btn-danger:hover {
+            box-shadow: 0 16px 36px rgba(220, 53, 69, 0.4) !important;
+        }
+        .history-section {
+            margin-top: 4px;
+        }
+        .history-section h4 {
+            color: rgba(255, 255, 255, 0.3);
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 600;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            justify-content: space-between;
+        }
+        .history-section h4 .refresh-btn {
+            background: rgba(255, 255, 255, 0.04);
+            border: none;
+            color: rgba(255, 255, 255, 0.3);
+            padding: 6px 14px;
+            border-radius: 30px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .history-section h4 .refresh-btn:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: #fff;
+        }
+        .table-wrap {
+            max-height: 240px;
+            overflow-y: auto;
+            border-radius: 20px;
+            background: rgba(0, 0, 0, 0.15);
+            padding: 4px 2px;
+            scrollbar-width: thin;
+        }
+        .table-wrap::-webkit-scrollbar { width: 4px; }
+        .table-wrap::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.08); border-radius: 10px; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+            color: #fff;
+        }
+        thead {
+            position: sticky;
+            top: 0;
+            z-index: 5;
+        }
+        thead th {
+            text-align: left;
+            padding: 14px 16px;
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(8px);
+            color: rgba(255, 255, 255, 0.3);
+            font-weight: 600;
+            font-size: 12px;
+            text-transform: uppercase;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+        }
+        tbody td {
+            padding: 12px 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.02);
+            color: rgba(255, 255, 255, 0.75);
+        }
+        tbody tr:hover { background: rgba(255, 255, 255, 0.02); }
+        .badge-status {
+            display: inline-block;
+            padding: 3px 14px;
+            border-radius: 30px;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .badge-status.masuk {
+            background: rgba(46, 213, 115, 0.12);
+            color: #2ed573;
+        }
+        .badge-status.pulang {
+            background: rgba(255, 165, 0, 0.10);
+            color: #ffa502;
+        }
+        .empty-state {
+            text-align: center;
+            padding: 32px 0;
+            color: rgba(255, 255, 255, 0.2);
+            font-size: 14px;
+        }
+        .empty-state i {
+            font-size: 32px;
+            opacity: 0.3;
+            margin-bottom: 10px;
+            display: block;
+        }
+        .wa-wrap {
+            text-align: center;
+            margin-top: 20px;
+        }
+        .wa-button {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: #25D366;
+            color: #fff;
+            padding: 12px 28px;
+            border-radius: 40px;
+            font-weight: 600;
+            font-size: 15px;
+            border: none;
+            cursor: pointer;
+            transition: 0.3s;
+            text-decoration: none;
+            box-shadow: 0 8px 24px rgba(37, 211, 102, 0.15);
+        }
+        .wa-button:hover {
+            transform: scale(1.03);
+            box-shadow: 0 12px 32px rgba(37, 211, 102, 0.25);
+        }
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(12px);
+            padding: 14px 28px;
+            border-radius: 40px;
+            color: #fff;
+            font-weight: 600;
+            font-size: 15px;
+            box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            opacity: 0;
+            transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+            z-index: 999;
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+        .toast.success i { color: #2ed573; }
+        .toast.error i { color: #ff6b6b; }
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(6px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal-box {
+            background: rgba(20, 20, 40, 0.95);
+            backdrop-filter: blur(20px);
+            border-radius: 32px;
+            padding: 32px;
+            max-width: 480px;
+            width: 90%;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            box-shadow: 0 40px 80px rgba(0, 0, 0, 0.6);
+        }
+        .modal-box h2 {
+            color: #fff;
+            margin-bottom: 6px;
+            font-size: 24px;
+        }
+        .modal-box p {
+            color: rgba(255, 255, 255, 0.4);
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+        .modal-box .form-group { margin-bottom: 16px; }
+        .modal-box .btn-primary { margin-top: 0; }
+        .theme-toggle-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            margin-bottom: 12px;
+        }
+        .theme-toggle-wrap span {
+            color: #fff;
+            font-weight: 500;
+        }
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 28px;
+        }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255, 255, 255, 0.15);
+            transition: 0.3s;
+            border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 20px;
+            width: 20px;
+            left: 4px;
+            bottom: 4px;
+            background: #fff;
+            transition: 0.3s;
+            border-radius: 50%;
+        }
+        .switch input:checked+.slider { background: #a78bfa; }
+        .switch input:checked+.slider:before { transform: translateX(22px); }
+        @media (max-width: 600px) {
+            .container { padding: 28px 18px; border-radius: 32px; }
+            .status-card { flex-direction: column; align-items: stretch; text-align: center; }
+            .action-area { flex-direction: column; }
+            .dash-header { flex-direction: column; align-items: stretch; }
+            .btn-logout { width: 100%; justify-content: center; }
+            .dev-stats .stats-grid { grid-template-columns: 1fr; }
+            .dev-form .form-row { flex-direction: column; }
+            .dev-form .btn-primary { width: 100%; }
+            .dev-thumb { font-size: 11px; padding: 4px 12px 4px 10px; top: 14px; right: 16px; }
+            .clock-box .time { font-size: 26px; }
+            .dash-header .right-section { width: 100%; justify-content: flex-end; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="toast" id="toast"><i class="fas fa-check-circle"></i><span id="toastMessage">Berhasil!</span></div>
+
+    <div class="container" id="appContainer">
+        <div class="dev-thumb"><i class="fas fa-code"></i><span>Apri Ansyah</span></div>
+
+        <!-- ===== LOGIN VIEW ===== -->
+        <div class="view active" id="authView">
+            <div class="login-icon"><i class="fas fa-user-shield"></i></div>
+            <h1 class="app-title">ABSENSI ONLINE APRI</h1>
+            <p class="app-sub" id="authSub">Masuk ke akun Anda</p>
+            <button class="google-btn" onclick="signInWithGoogle()">
+                <svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+                Daftar dengan Google
+            </button>
+            <div class="divider">atau</div>
+            <form id="authForm" onsubmit="handleAuth(event)">
+                <div class="form-group">
+                    <label>Username</label>
+                    <div class="input-wrap led-wrap">
+                        <i class="fas fa-user"></i>
+                        <input type="text" id="usernameInput" placeholder="Masukkan username" required />
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Password</label>
+                    <div class="input-wrap led-wrap">
+                        <i class="fas fa-key"></i>
+                        <input type="password" id="passwordInput" placeholder="Minimal 6 karakter" required />
+                        <span class="toggle-pwd" onclick="togglePwd()"><i class="fas fa-eye" id="pwdIcon"></i></span>
+                    </div>
+                </div>
+                <button type="submit" class="btn-primary" id="authBtn"><i class="fas fa-arrow-right-to-bracket"></i> Masuk</button>
+                <div class="error-msg" id="authError"></div>
+                <div class="toggle-link"><span id="toggleText">Belum punya akun? <a id="toggleAction">Daftar</a></span></div>
+            </form>
+        </div>
+
+        <!-- ===== DASHBOARD VIEW ===== -->
+        <div class="view" id="dashboardView">
+            <div class="dash-header">
+                <div class="left-section">
+                    <div class="user-greeting">
+                        <div class="user-avatar" id="userAvatar">A</div>
+                        <div class="greeting-text">
+                            <h2 id="greetingName">User</h2>
+                            <span><i class="fas fa-circle"></i> Online</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="right-section">
+                    <button class="icon-btn" onclick="openSettings()" title="Pengaturan Akun"><i class="fas fa-cog"></i></button>
+                    <button class="btn-logout" onclick="handleLogout()"><i class="fas fa-sign-out-alt"></i> Keluar</button>
+                </div>
+            </div>
+            <div class="status-card">
+                <div class="clock-box">
+                    <div class="time" id="liveClock">--:--:--</div>
+                    <div class="date" id="liveDate">---, -- -- ----</div>
+                </div>
+                <div class="status-badge" id="statusBadge"><i class="fas fa-circle"></i> Belum Absen</div>
+            </div>
+
+            <div class="dev-stats" id="devStats">
+                <div class="stats-grid">
+                    <div class="stat-card"><div class="number" id="totalUsers">0</div><div class="label">Total User</div></div>
+                    <div class="stat-card"><div class="number" id="todayAttendance">0</div><div class="label">Absensi Hari Ini</div></div>
+                    <div class="stat-card"><div class="number" id="hadirCount">0</div><div class="label">Hadir</div></div>
+                </div>
+                <div class="attendance-list">
+                    <h5><i class="fas fa-user-check" style="color:#2ed573;"></i> Karyawan Hadir Hari Ini</h5>
+                    <div class="badge-list" id="hadirList"><span style="color:rgba(255,255,255,0.3);">Belum ada data</span></div>
+                </div>
+                <div class="attendance-list">
+                    <h5><i class="fas fa-user-times" style="color:#ff6b6b;"></i> Karyawan Tidak Hadir</h5>
+                    <div class="badge-list" id="tidakHadirList"><span style="color:rgba(255,255,255,0.3);">Belum ada data</span></div>
+                </div>
+
+                <div class="dev-form">
+                    <h5><i class="fas fa-user-plus"></i> Tambah Karyawan Baru</h5>
+                    <form id="addEmployeeForm" onsubmit="addEmployee(event)">
+                        <div class="form-row">
+                            <input type="text" id="newUsername" placeholder="Username" required />
+                            <input type="password" id="newPassword" placeholder="Password (min 6)" required />
+                            <button type="submit" class="btn-primary"><i class="fas fa-plus"></i> Tambah</button>
+                        </div>
+                        <div class="error-msg" id="addError" style="margin-top:12px;"></div>
+                        <div class="error-msg" id="addSuccess" style="margin-top:12px; border-left-color:#2ed573; color:#2ed573;"></div>
+                    </form>
+                </div>
+                <div class="dev-form" style="margin-top:16px; border-color: rgba(220,53,69,0.15);">
+                    <h5 style="color: #dc3545;"><i class="fas fa-trash-alt"></i> Danger Zone</h5>
+                    <button class="btn-primary btn-danger" onclick="resetAllData()" style="width:100%; padding:14px; font-size:15px;">
+                        <i class="fas fa-trash-alt"></i> Reset Semua Data Karyawan
+                    </button>
+                    <p style="color: rgba(255,255,255,0.3); font-size:12px; margin-top:8px;">Menghapus semua data absensi & user di Firestore (akun Auth tetap ada)</p>
+                </div>
+            </div>
+
+            <div class="action-area" id="userActions">
+                <button class="btn-primary" id="checkInBtn" onclick="handleCheckIn()"><i class="fas fa-sign-in-alt"></i> Check In</button>
+                <button class="btn-secondary" id="checkOutBtn" onclick="handleCheckOut()" disabled><i class="fas fa-sign-out-alt"></i> Check Out</button>
+            </div>
+
+            <div class="history-section">
+                <h4><i class="fas fa-clock-rotate-left"></i> Riwayat Absensi <button class="refresh-btn" onclick="refreshHistory()"><i class="fas fa-sync-alt"></i> Refresh</button></h4>
+                <div class="table-wrap">
+                    <table>
+                        <thead id="historyHead"><tr><th>#</th><th id="thUser" style="display:none;">Username</th><th>Tanggal</th><th>Jam</th><th>Status</th></tr></thead>
+                        <tbody id="historyBody"><tr><td colspan="5" class="empty-state"><i class="fas fa-calendar-day"></i> Belum ada riwayat</td></tr></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="wa-wrap"><a href="https://wa.me/62895704010459?text=Halo%20Apri%20Ansyah,%20saya%20butuh%20bantuan%20absensi" target="_blank" class="wa-button"><i class="fab fa-whatsapp"></i> Hubungi Developer</a></div>
+        </div>
+    </div>
+
+    <!-- MODAL SET PASSWORD GOOGLE -->
+    <div class="modal-overlay" id="setPasswordModal">
+        <div class="modal-box">
+            <h2><i class="fas fa-google" style="color:#4285F4;"></i> Akun Google Terdeteksi</h2>
+            <p>Lengkapi data berikut untuk melanjutkan:</p>
+            <div class="form-group"><label>Username</label><div class="input-wrap led-wrap"><i class="fas fa-user"></i><input type="text" id="googleUsername" placeholder="Masukkan username" required /></div></div>
+            <div class="form-group"><label>Buat Password</label><div class="input-wrap led-wrap"><i class="fas fa-key"></i><input type="password" id="googlePassword" placeholder="Minimal 6 karakter" required /><span class="toggle-pwd" onclick="toggleGooglePwd()"><i class="fas fa-eye" id="googlePwdIcon"></i></span></div></div>
+            <button class="btn-primary" onclick="completeGoogleSignUp()"><i class="fas fa-check"></i> Selesai & Masuk</button>
+            <div class="error-msg" id="googleError"></div>
+        </div>
+    </div>
+
+    <!-- MODAL SETTINGS -->
+    <div class="modal-overlay" id="settingsModal">
+        <div class="modal-box">
+            <h2><i class="fas fa-cog"></i> Pengaturan Akun</h2>
+            <p>Kelola profil dan preferensi Anda.</p>
+            <div class="form-group">
+                <label>Username</label>
+                <div class="input-wrap led-wrap">
+                    <i class="fas fa-user"></i>
+                    <input type="text" id="settingsUsername" placeholder="Username" />
+                </div>
+            </div>
+            <button class="btn-primary" onclick="updateProfile()" style="margin-bottom:20px;"><i class="fas fa-save"></i> Simpan Perubahan</button>
+            <div class="theme-toggle-wrap">
+                <span><i class="fas fa-moon"></i> Mode Gelap / Terang</span>
+                <label class="switch">
+                    <input type="checkbox" id="themeToggle" onchange="toggleTheme(this.checked)">
+                    <span class="slider"></span>
+                </label>
+            </div>
+            <button class="btn-primary" onclick="closeSettings()" style="background:rgba(255,255,255,0.08);"><i class="fas fa-times"></i> Tutup</button>
+            <div class="error-msg" id="settingsError" style="margin-top:16px;"></div>
+        </div>
+    </div>
+
+    <!-- MODAL RESET CONFIRM -->
+    <div class="modal-overlay" id="resetConfirmModal">
+        <div class="modal-box">
+            <h2 style="color:#dc3545;"><i class="fas fa-exclamation-triangle"></i> Konfirmasi Reset</h2>
+            <p>Anda akan menghapus <strong>SEMUA</strong> data absensi dan data user di Firestore.<br><span style="color:#ff6b6b;">Tindakan ini tidak dapat dibatalkan!</span></p>
+            <p style="margin-top:12px;">Ketik <strong style="color:#fff;">RESET</strong> untuk konfirmasi:</p>
+            <div class="form-group">
+                <input type="text" id="resetConfirmInput" placeholder="Ketik RESET" style="width:100%; padding:12px 16px; background:rgba(255,255,255,0.05); border:1.5px solid rgba(255,255,255,0.1); border-radius:18px; color:#fff; font-size:16px; outline:none;">
+            </div>
+            <div style="display:flex; gap:12px;">
+                <button class="btn-primary" onclick="executeReset()" style="flex:1; background:#dc3545;"><i class="fas fa-trash-alt"></i> Reset</button>
+                <button class="btn-primary" onclick="closeResetModal()" style="flex:1; background:rgba(255,255,255,0.08);"><i class="fas fa-times"></i> Batal</button>
+            </div>
+            <div class="error-msg" id="resetError" style="margin-top:16px;"></div>
+        </div>
+    </div>
+
+    <script>
+        // ===== FIREBASE CONFIG =====
+        const firebaseConfig = {
+            apiKey: "AIzaSyBe777P3KFyBaYx2mLtbXSvKn5stuSpdCw",
+            authDomain: "absensi-online-apri.firebaseapp.com",
+            projectId: "absensi-online-apri",
+            storageBucket: "absensi-online-apri.firebasestorage.app",
+            messagingSenderId: "136790116181",
+            appId: "1:136790116181:web:d099f33fb2e4bfe04711dc",
+            measurementId: "G-K9V613N9YT"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        // ===== VARIABLES =====
+        let currentUser = null;
+        let isRegisterMode = false;
+        let googleUser = null;
+        const DEV_USERNAME = 'devtols';
+        const DEV_PASSWORD = 'admin2026';
+        let unsubscribe = null;
+        let allUsersMap = {};
+
+        // ===== DOM REFS =====
+        const authView = document.getElementById('authView');
+        const dashboardView = document.getElementById('dashboardView');
+        const authForm = document.getElementById('authForm');
+        const authBtn = document.getElementById('authBtn');
+        const authSub = document.getElementById('authSub');
+        const toggleAction = document.getElementById('toggleAction');
+        const toggleText = document.getElementById('toggleText');
+        const authError = document.getElementById('authError');
+        const usernameInput = document.getElementById('usernameInput');
+        const passwordInput = document.getElementById('passwordInput');
+        const greetingName = document.getElementById('greetingName');
+        const userAvatar = document.getElementById('userAvatar');
+        const liveClock = document.getElementById('liveClock');
+        const liveDate = document.getElementById('liveDate');
+        const statusBadge = document.getElementById('statusBadge');
+        const checkInBtn = document.getElementById('checkInBtn');
+        const checkOutBtn = document.getElementById('checkOutBtn');
+        const historyBody = document.getElementById('historyBody');
+        const thUser = document.getElementById('thUser');
+        const userActions = document.getElementById('userActions');
+        const devStats = document.getElementById('devStats');
+        const totalUsers = document.getElementById('totalUsers');
+        const todayAttendance = document.getElementById('todayAttendance');
+        const hadirCount = document.getElementById('hadirCount');
+        const hadirList = document.getElementById('hadirList');
+        const tidakHadirList = document.getElementById('tidakHadirList');
+        const addSuccess = document.getElementById('addSuccess');
+        const addError = document.getElementById('addError');
+        const modal = document.getElementById('setPasswordModal');
+        const googleUsername = document.getElementById('googleUsername');
+        const googlePassword = document.getElementById('googlePassword');
+        const googleError = document.getElementById('googleError');
+        const toast = document.getElementById('toast');
+        const toastMessage = document.getElementById('toastMessage');
+        const settingsModal = document.getElementById('settingsModal');
+        const settingsUsername = document.getElementById('settingsUsername');
+        const themeToggle = document.getElementById('themeToggle');
+
+        // ===== TOAST =====
+        function showToast(msg, type = 'success') {
+            toast.className = 'toast ' + type;
+            toastMessage.textContent = msg;
+            toast.classList.add('show');
+            clearTimeout(toast._timer);
+            toast._timer = setTimeout(() => toast.classList.remove('show'), 3500);
+        }
+
+        // ===== TOGGLE PASSWORD =====
+        function togglePwd() {
+            const pwd = passwordInput;
+            const icon = document.getElementById('pwdIcon');
+            if (pwd.type === 'password') { pwd.type = 'text'; icon.className = 'fas fa-eye-slash'; }
+            else { pwd.type = 'password'; icon.className = 'fas fa-eye'; }
+        }
+        function toggleGooglePwd() {
+            const pwd = googlePassword;
+            const icon = document.getElementById('googlePwdIcon');
+            if (pwd.type === 'password') { pwd.type = 'text'; icon.className = 'fas fa-eye-slash'; }
+            else { pwd.type = 'password'; icon.className = 'fas fa-eye'; }
+        }
+
+        // ===== TOGGLE AUTH MODE =====
+        toggleAction.addEventListener('click', () => {
+            isRegisterMode = !isRegisterMode;
+            if (isRegisterMode) {
+                authBtn.innerHTML = '<i class="fas fa-user-plus"></i> Daftar';
+                authSub.textContent = 'Buat akun baru';
+                toggleText.innerHTML = `Sudah punya akun? <a id="toggleAction">Masuk</a>`;
+                document.querySelector('#toggleAction').addEventListener('click', arguments.callee);
+            } else {
+                authBtn.innerHTML = '<i class="fas fa-arrow-right-to-bracket"></i> Masuk';
+                authSub.textContent = 'Masuk ke akun Anda';
+                toggleText.innerHTML = `Belum punya akun? <a id="toggleAction">Daftar</a>`;
+                document.querySelector('#toggleAction').addEventListener('click', arguments.callee);
+            }
+            authError.classList.remove('show');
+            authError.textContent = '';
+        });
+
+        // ===== GOOGLE SIGN-IN =====
+        function signInWithGoogle() {
+            const provider = new firebase.auth.GoogleAuthProvider();
+            auth.signInWithPopup(provider)
+                .then(result => {
+                    const user = result.user;
+                    db.collection('users').doc(user.uid).get().then(doc => {
+                        if (doc.exists) {
+                            currentUser = { uid: user.uid, username: doc.data().username, role: 'user' };
+                            showDashboard();
+                            showToast('Selamat datang kembali, ' + currentUser.username);
+                        } else {
+                            googleUser = user;
+                            googleUsername.value = user.displayName || '';
+                            modal.classList.add('active');
+                        }
+                    }).catch(err => showAuthError('Gagal cek akun: ' + err.message));
+                })
+                .catch(err => {
+                    if (err.code !== 'auth/popup-closed-by-user') {
+                        showAuthError('Login Google gagal: ' + err.message);
+                    }
+                });
+        }
+
+        function showAuthError(msg) {
+            authError.textContent = msg;
+            authError.classList.add('show');
+            setTimeout(() => authError.classList.remove('show'), 5000);
+        }
+
+        // ===== COMPLETE GOOGLE SIGN-UP =====
+        async function completeGoogleSignUp() {
+            const username = googleUsername.value.trim();
+            const password = googlePassword.value.trim();
+            if (!username || password.length < 6) {
+                googleError.textContent = 'Username tidak boleh kosong, password minimal 6 karakter.';
+                googleError.classList.add('show');
+                setTimeout(() => googleError.classList.remove('show'), 4000);
+                return;
+            }
+            try {
+                await googleUser.updatePassword(password);
+                await db.collection('users').doc(googleUser.uid).set({
+                    username: username,
+                    email: googleUser.email,
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                modal.classList.remove('active');
+                currentUser = { uid: googleUser.uid, username: username, role: 'user' };
+                showDashboard();
+                showToast('Akun berhasil dibuat!');
+                googleUser = null;
+            } catch (err) {
+                googleError.textContent = 'Gagal menyimpan: ' + err.message;
+                googleError.classList.add('show');
+                setTimeout(() => googleError.classList.remove('show'), 4000);
+            }
+        }
+
+        // ===== AUTH HANDLER =====
+        async function handleAuth(e) {
+            e.preventDefault();
+            const username = usernameInput.value.trim();
+            const password = passwordInput.value.trim();
+
+            if (!username || password.length < 6) {
+                showAuthError('Username tidak boleh kosong, password minimal 6 karakter.');
+                return;
+            }
+
+            if (username === DEV_USERNAME && password === DEV_PASSWORD) {
+                currentUser = { uid: 'dev_' + Date.now(), username: 'devtols', role: 'developer' };
+                showDashboard();
+                showToast('Selamat datang Developer!');
+                authError.classList.remove('show');
+                return;
+            }
+
+            const email = username.toLowerCase() + '@absensi-app.com';
+            try {
+                authBtn.disabled = true;
+                authBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Memproses...';
+
+                if (isRegisterMode) {
+                    const cred = await auth.createUserWithEmailAndPassword(email, password);
+                    await db.collection('users').doc(cred.user.uid).set({
+                        username: username,
+                        email: email,
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                    currentUser = { uid: cred.user.uid, username, role: 'user' };
+                    showDashboard();
+                    showToast('Selamat datang, ' + username + '!');
+                } else {
+                    const cred = await auth.signInWithEmailAndPassword(email, password);
+                    const doc = await db.collection('users').doc(cred.user.uid).get();
+                    if (doc.exists) {
+                        currentUser = { uid: cred.user.uid, username: doc.data().username, role: 'user' };
+                    } else {
+                        await db.collection('users').doc(cred.user.uid).set({
+                            username: username,
+                            email: email,
+                            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                        });
+                        currentUser = { uid: cred.user.uid, username: username, role: 'user' };
+                    }
+                    showDashboard();
+                    showToast('Selamat datang kembali, ' + currentUser.username);
+                }
+                authError.classList.remove('show');
+            } catch (err) {
+                let msg = err.message;
+                if (err.code === 'auth/user-not-found') msg = 'Akun tidak ditemukan. Coba daftar.';
+                else if (err.code === 'auth/wrong-password') msg = 'Password salah.';
+                else if (err.code === 'auth/email-already-in-use') msg = 'Username sudah digunakan.';
+                else if (err.code === 'auth/invalid-email') msg = 'Format username tidak valid (hanya huruf/angka).';
+                else if (err.code === 'auth/api-key-not-valid') msg = 'API Key tidak valid. Periksa konfigurasi.';
+                showAuthError(msg);
+            } finally {
+                authBtn.disabled = false;
+                authBtn.innerHTML = isRegisterMode ? '<i class="fas fa-user-plus"></i> Daftar' : '<i class="fas fa-arrow-right-to-bracket"></i> Masuk';
+            }
+        }
+
+        // ===== SHOW DASHBOARD =====
+        function showDashboard() {
+            authView.classList.remove('active');
+            dashboardView.classList.add('active');
+
+            const isDev = currentUser.role === 'developer';
+            greetingName.textContent = currentUser.username + (isDev ? ' 🛠️' : '');
+            userAvatar.textContent = currentUser.username.charAt(0).toUpperCase();
+
+            userActions.style.display = isDev ? 'none' : 'flex';
+            devStats.style.display = isDev ? 'block' : 'none';
+            thUser.style.display = isDev ? 'table-cell' : 'none';
+
+            if (isDev) {
+                statusBadge.className = 'status-badge developer';
+                statusBadge.innerHTML = '<i class="fas fa-code"></i> Mode Developer';
+            }
+
+            if (window.clockInterval) clearInterval(window.clockInterval);
+            window.clockInterval = setInterval(updateClock, 1000);
+            updateClock();
+
+            listenAttendance();
+            if (isDev) {
+                updateStats();
+                fetchAllUsers();
+            }
+
+            if (localStorage.getItem('theme') === 'light') {
+                document.body.classList.add('light-mode');
+                themeToggle.checked = true;
+            }
+        }
+
+        function updateClock() {
+            const now = new Date();
+            liveClock.textContent = now.toTimeString().slice(0, 8);
+            liveDate.textContent = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+        }
+
+        // ===== FETCH ALL USERS =====
+        async function fetchAllUsers() {
+            try {
+                const snap = await db.collection('users').get();
+                allUsersMap = {};
+                snap.forEach(doc => {
+                    allUsersMap[doc.id] = doc.data().username || 'Unknown';
+                });
+                updateAttendanceList();
+            } catch (e) { console.warn('Gagal ambil users:', e); }
+        }
+
+        async function updateAttendanceList() {
+            if (Object.keys(allUsersMap).length === 0) return;
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const tomorrow = new Date(today);
+            tomorrow.setDate(tomorrow.getDate() + 1);
+
+            try {
+                const snap = await db.collection('attendance')
+                    .where('timestamp', '>=', today)
+                    .where('timestamp', '<', tomorrow)
+                    .get();
+
+                const hadirSet = new Set();
+                snap.forEach(doc => {
+                    const data = doc.data();
+                    if (data.userId) hadirSet.add(data.userId);
+                });
+
+                let hadirListHtml = '';
+                let tidakHadirListHtml = '';
+                let hadirCountVal = 0;
+
+                for (const [uid, name] of Object.entries(allUsersMap)) {
+                    if (hadirSet.has(uid)) {
+                        hadirListHtml += `<span class="hadir"><i class="fas fa-check-circle"></i> ${name}</span>`;
+                        hadirCountVal++;
+                    } else {
+                        tidakHadirListHtml += `<span class="tidak-hadir"><i class="fas fa-times-circle"></i> ${name}</span>`;
+                    }
+                }
+
+                if (!hadirListHtml) hadirListHtml = '<span style="color:rgba(255,255,255,0.3);">Tidak ada karyawan hadir</span>';
+                if (!tidakHadirListHtml) tidakHadirListHtml = '<span style="color:rgba(255,255,255,0.3);">Semua karyawan hadir</span>';
+
+                hadirList.innerHTML = hadirListHtml;
+                tidakHadirList.innerHTML = tidakHadirListHtml;
+                hadirCount.textContent = hadirCountVal;
+
+            } catch (e) {
+                console.warn('Gagal update daftar hadir:', e);
+            }
+        }
+
+        // ===== LISTEN ATTENDANCE =====
+        function listenAttendance() {
+            if (unsubscribe) {
+                unsubscribe();
+                unsubscribe = null;
+            }
+            if (!currentUser) return;
+
+            const isDev = currentUser.role === 'developer';
+            let query;
+            if (isDev) {
+                query = db.collection('attendance').orderBy('timestamp', 'desc').limit(100);
+            } else {
+                query = db.collection('attendance').where('userId', '==', currentUser.uid).orderBy('timestamp', 'desc');
+            }
+
+            unsubscribe = query.onSnapshot(async snapshot => {
+                if (snapshot.empty) {
+                    historyBody.innerHTML = `<tr><td colspan="5" class="empty-state"><i class="fas fa-calendar-day"></i> Belum ada riwayat</td></tr>`;
+                    updateUI();
+                    if (isDev) { updateStats(); fetchAllUsers(); }
+                    return;
+                }
+
+                const records = [];
+                const userIds = new Set();
+                snapshot.forEach(doc => {
+                    const data = doc.data();
+                    records.push({ id: doc.id, ...data });
+                    if (data.userId) userIds.add(data.userId);
+                });
+
+                let userMap = {};
+                if (isDev && userIds.size > 0) {
+                    try {
+                        const userDocs = await db.collection('users').where('__name__', 'in', Array.from(userIds)).get();
+                        userDocs.forEach(doc => {
+                            userMap[doc.id] = doc.data().username || 'Unknown';
+                        });
+                    } catch (e) { console.warn('Gagal ambil username:', e); }
+                }
+
+                let html = '';
+                let idx = 0;
+                records.forEach(rec => {
+                    const date = new Date(rec.timestamp.seconds * 1000);
+                    const dateStr = date.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+                    const timeStr = date.toTimeString().slice(0, 8);
+                    const statusLabel = rec.status === 'masuk' ? 'Masuk' : 'Pulang';
+                    const badgeClass = rec.status === 'masuk' ? 'masuk' : 'pulang';
+                    idx++;
+                    const username = isDev ? (userMap[rec.userId] || 'Unknown') : '';
+                    html += `<tr><td>${idx}</td>${isDev ? `<td>${username}</td>` : ''}<td>${dateStr}</td><td>${timeStr}</td><td><span class="badge-status ${badgeClass}">${statusLabel}</span></td></tr>`;
+                });
+                historyBody.innerHTML = html;
+                updateUI();
+                if (isDev) { updateStats(); fetchAllUsers(); }
+            }, error => {
+                console.error('Listener error:', error);
+                if (error.code === 'failed-precondition' && error.message.includes('index')) {
+                    alert('Firebase membutuhkan index. Buat index manual di Firebase Console → Firestore → Indexes → tambahkan composite index untuk attendance (userId Ascending, timestamp Descending).');
+                }
+            });
+        }
+
+        function refreshHistory() {
+            showToast('Memuat ulang riwayat...', 'success');
+            if (unsubscribe) { unsubscribe(); unsubscribe = null; }
+            listenAttendance();
+        }
+
+        function updateUI() {
+            if (currentUser.role === 'developer') return;
+            const firstRow = historyBody.querySelector('tr:first-child');
+            if (!firstRow || firstRow.classList.contains('empty-state')) {
+                statusBadge.className = 'status-badge checked-out';
+                statusBadge.innerHTML = '<i class="fas fa-clock"></i> Belum Absen';
+                checkInBtn.disabled = false;
+                checkOutBtn.disabled = true;
+                checkInBtn.style.opacity = '1';
+                checkOutBtn.style.opacity = '0.5';
+                return;
+            }
+            const badgeEl = firstRow.querySelector('.badge-status');
+            if (!badgeEl) return;
+            const status = badgeEl.textContent.trim().toLowerCase();
+            if (status === 'masuk') {
+                statusBadge.className = 'status-badge checked-in';
+                statusBadge.innerHTML = '<i class="fas fa-check-circle"></i> Sedang Check In';
+                checkInBtn.disabled = true;
+                checkOutBtn.disabled = false;
+                checkInBtn.style.opacity = '0.5';
+                checkOutBtn.style.opacity = '1';
+            } else {
+                statusBadge.className = 'status-badge checked-out';
+                statusBadge.innerHTML = '<i class="fas fa-clock"></i> Sudah Check Out';
+                checkInBtn.disabled = false;
+                checkOutBtn.disabled = true;
+                checkInBtn.style.opacity = '1';
+                checkOutBtn.style.opacity = '0.5';
+            }
+        }
+
+        async function updateStats() {
+            try {
+                const userSnap = await db.collection('users').get();
+                totalUsers.textContent = userSnap.size;
+                const today = new Date();
+                today.setHours(0, 0, 0, 0);
+                const tomorrow = new Date(today);
+                tomorrow.setDate(tomorrow.getDate() + 1);
+                const snap = await db.collection('attendance').where('timestamp', '>=', today).where('timestamp', '<', tomorrow).get();
+                todayAttendance.textContent = snap.size;
+            } catch (e) { console.warn('Stats error:', e); }
+        }
+
+        // ===== ADD EMPLOYEE =====
+        async function addEmployee(e) {
+            e.preventDefault();
+            if (currentUser.role !== 'developer') {
+                showAddError('Hanya developer yang bisa menambah karyawan.');
+                return;
+            }
+            const username = document.getElementById('newUsername').value.trim();
+            const password = document.getElementById('newPassword').value.trim();
+            if (!username || password.length < 6) {
+                showAddError('Username tidak boleh kosong, password min 6 karakter.');
+                return;
+            }
+            const email = username.toLowerCase() + '@absensi-app.com';
+            try {
+                const cred = await auth.createUserWithEmailAndPassword(email, password);
+                await db.collection('users').doc(cred.user.uid).set({
+                    username: username,
+                    email: email,
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                await auth.signOut();
+                document.getElementById('newUsername').value = '';
+                document.getElementById('newPassword').value = '';
+                showAddSuccess('Karyawan berhasil ditambahkan!');
+                updateStats();
+                fetchAllUsers();
+                showToast('Karyawan ' + username + ' ditambahkan!');
+            } catch (err) {
+                let msg = err.message;
+                if (err.code === 'auth/email-already-in-use') msg = 'Username sudah digunakan.';
+                showAddError(msg);
+            }
+        }
+
+        function showAddSuccess(msg) {
+            addSuccess.textContent = '✅ ' + msg;
+            addSuccess.classList.add('show');
+            setTimeout(() => addSuccess.classList.remove('show'), 4000);
+        }
+        function showAddError(msg) {
+            addError.textContent = '❌ ' + msg;
+            addError.classList.add('show');
+            setTimeout(() => addError.classList.remove('show'), 4000);
+        }
+
+        // ===== CHECK IN / OUT =====
+        async function handleCheckIn() {
+            if (checkInBtn.disabled) return;
+            try {
+                await addAttendance('masuk');
+                showToast('Check In berhasil!');
+                setTimeout(refreshHistory, 600);
+            } catch (err) {
+                showToast('Gagal Check In: ' + err.message, 'error');
+            }
+        }
+
+        async function handleCheckOut() {
+            if (checkOutBtn.disabled) return;
+            try {
+                await addAttendance('pulang');
+                showToast('Check Out berhasil!');
+                setTimeout(refreshHistory, 600);
+            } catch (err) {
+                showToast('Gagal Check Out: ' + err.message, 'error');
+            }
+        }
+
+        async function addAttendance(status) {
+            if (!currentUser || !currentUser.uid) throw new Error('User tidak valid.');
+            await db.collection('attendance').add({
+                userId: currentUser.uid,
+                status: status,
+                timestamp: firebase.firestore.FieldValue.serverTimestamp()
+            });
+        }
+
+        // ===== SETTINGS =====
+        function openSettings() {
+            settingsUsername.value = currentUser.username;
+            settingsModal.classList.add('active');
+            document.getElementById('settingsError').classList.remove('show');
+        }
+        function closeSettings() {
+            settingsModal.classList.remove('active');
+        }
+
+        async function updateProfile() {
+            const newUsername = settingsUsername.value.trim();
+            if (!newUsername) {
+                document.getElementById('settingsError').textContent = 'Username tidak boleh kosong.';
+                document.getElementById('settingsError').classList.add('show');
+                return;
+            }
+            if (currentUser.role === 'developer') {
+                currentUser.username = newUsername;
+                greetingName.textContent = newUsername + ' 🛠️';
+                userAvatar.textContent = newUsername.charAt(0).toUpperCase();
+                showToast('Username developer diperbarui!');
+                closeSettings();
+                return;
+            }
+
+            try {
+                const userRef = db.collection('users').doc(currentUser.uid);
+                const doc = await userRef.get();
+                if (doc.exists) {
+                    await userRef.update({ username: newUsername });
+                } else {
+                    await userRef.set({
+                        username: newUsername,
+                        email: currentUser.email || '',
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                }
+                currentUser.username = newUsername;
+                greetingName.textContent = newUsername;
+                userAvatar.textContent = newUsername.charAt(0).toUpperCase();
+                showToast('Profil berhasil diperbarui!');
+                closeSettings();
+                if (currentUser.role === 'developer') {
+                    fetchAllUsers();
+                }
+            } catch (err) {
+                document.getElementById('settingsError').textContent = 'Gagal update: ' + err.message;
+                document.getElementById('settingsError').classList.add('show');
+            }
+        }
+
+        function toggleTheme(checked) {
+            if (checked) {
+                document.body.classList.add('light-mode');
+                localStorage.setItem('theme', 'light');
+            } else {
+                document.body.classList.remove('light-mode');
+                localStorage.setItem('theme', 'dark');
+            }
+        }
+
+        // ===== RESET =====
+        function resetAllData() {
+            if (currentUser.role !== 'developer') {
+                showToast('Hanya developer yang bisa melakukan reset.', 'error');
+                return;
+            }
+            document.getElementById('resetConfirmModal').classList.add('active');
+            document.getElementById('resetConfirmInput').value = '';
+            document.getElementById('resetError').classList.remove('show');
+        }
+        function closeResetModal() {
+            document.getElementById('resetConfirmModal').classList.remove('active');
+        }
+
+        async function executeReset() {
+            const input = document.getElementById('resetConfirmInput').value.trim();
+            if (input !== 'RESET') {
+                document.getElementById('resetError').textContent = 'Harap ketik "RESET" untuk konfirmasi.';
+                document.getElementById('resetError').classList.add('show');
+                return;
+            }
+            try {
+                const attendanceSnap = await db.collection('attendance').get();
+                const batchSize = 20;
+                let deletedCount = 0;
+                for (let i = 0; i < attendanceSnap.docs.length; i += batchSize) {
+                    const batch = db.batch();
+                    const chunk = attendanceSnap.docs.slice(i, i + batchSize);
+                    chunk.forEach(doc => batch.delete(doc.ref));
+                    await batch.commit();
+                    deletedCount += chunk.length;
+                }
+                const userSnap = await db.collection('users').get();
+                for (let i = 0; i < userSnap.docs.length; i += batchSize) {
+                    const batch = db.batch();
+                    const chunk = userSnap.docs.slice(i, i + batchSize);
+                    chunk.forEach(doc => batch.delete(doc.ref));
+                    await batch.commit();
+                }
+                showToast(`Reset berhasil! Menghapus ${deletedCount} data absensi dan ${userSnap.docs.length} data user.`, 'success');
+                closeResetModal();
+                updateStats();
+                fetchAllUsers();
+                refreshHistory();
+            } catch (err) {
+                document.getElementById('resetError').textContent = 'Gagal reset: ' + err.message;
+                document.getElementById('resetError').classList.add('show');
+            }
+        }
+
+        // ===== LOGOUT =====
+        function handleLogout() {
+            if (confirm('Yakin keluar?')) {
+                if (unsubscribe) unsubscribe();
+                if (currentUser && currentUser.role === 'developer') {
+                    currentUser = null;
+                    dashboardView.classList.remove('active');
+                    authView.classList.add('active');
+                    authForm.reset();
+                    authError.classList.remove('show');
+                    if (window.clockInterval) clearInterval(window.clockInterval);
+                    return;
+                }
+                auth.signOut();
+                currentUser = null;
+                dashboardView.classList.remove('active');
+                authView.classList.add('active');
+                authForm.reset();
+                authError.classList.remove('show');
+                if (window.clockInterval) clearInterval(window.clockInterval);
+                checkInBtn.disabled = false;
+                checkOutBtn.disabled = true;
+                checkInBtn.style.opacity = '1';
+                checkOutBtn.style.opacity = '0.5';
+            }
+        }
+
+        // ===== AUTO-LOGIN =====
+        auth.onAuthStateChanged(async user => {
+            if (user) {
+                const doc = await db.collection('users').doc(user.uid).get();
+                if (doc.exists) {
+                    currentUser = { uid: user.uid, username: doc.data().username, role: 'user' };
+                    showDashboard();
+                } else {
+                    const displayName = user.displayName || 'User';
+                    await db.collection('users').doc(user.uid).set({
+                        username: displayName,
+                        email: user.email,
+                        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                    currentUser = { uid: user.uid, username: displayName, role: 'user' };
+                    showDashboard();
+                }
+            } else {
+                if (currentUser && currentUser.role === 'developer') return;
+                if (dashboardView.classList.contains('active')) {
+                    dashboardView.classList.remove('active');
+                    authView.classList.add('active');
+                }
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            toggleAction.addEventListener('click', () => {});
+        });
+    </script>
+
+    <!-- ===== SERVICE WORKER ===== -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js')
+                .then(() => console.log('✅ SW registered'))
+                .catch(err => console.warn('⚠️ SW error:', err));
+        }
+    </script>
+
+    <!-- ===== INSTRUKSI PENTING ===== -->
+    <!--
+    ⚠️ UNTUK GOOGLE LOGIN:
+    1. Buka Firebase Console > Authentication > Settings
+    2. Tambahkan domain: kringle-57d8ac.netlify.app
+    3. Simpan, tunggu 1-2 menit, lalu refresh halaman.
+
+    🟢 UNTUK HILANGKAN URL HIJAU:
+    - Install aplikasi dari Chrome: buka link di Chrome Android, tunggu pop-up "Tambahkan ke layar beranda", klik Install.
+    - Setelah di-install, buka dari layar utama HP → aplikasi fullscreen tanpa URL bar.
+    -->
+</body>
+</html>
